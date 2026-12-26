@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DeepSeek 答题助手</title>
+  <link rel="stylesheet" href="popup.css" />
+</head>
+<body>
+  <div class="app">
+    <header class="header">
+      <div class="logo">D</div>
+      <div>
+        <h1>DeepSeek 答题助手</h1>
+        <p>智慧树答题页自动答题</p>
+      </div>
+    </header>
+
+    <main class="content">
+      <section class="usage-card" aria-labelledby="usage-heading">
+        <div class="usage-head">
+          <div>
+            <p class="usage-kicker">DEEPSEEK 用量估算</p>
+            <h2 id="usage-heading">累计花费</h2>
+          </div>
+          <span class="usage-count" id="usage-count">0 次调用</span>
+        </div>
+        <div class="usage-amount" id="usage-cost">¥0.0000</div>
+        <p class="usage-unpriced hidden" id="usage-unpriced"></p>
+        <div class="usage-grid">
+          <div>
+            <span>输入 tokens</span>
+            <strong id="usage-prompt">0</strong>
+          </div>
+          <div>
+            <span>输出 tokens</span>
+            <strong id="usage-completion">0</strong>
+          </div>
+          <div>
+            <span>缓存命中</span>
+            <strong id="usage-cache-hit">0</strong>
+          </div>
+          <div>
+            <span>缓存未命中</span>
+            <strong id="usage-cache-miss">0</strong>
+          </div>
+        </div>
+        <div class="usage-foot">
+          <span id="usage-last">尚无调用记录</span>
+          <button type="button" class="usage-refresh" id="refresh-usage">刷新</button>
+        </div>
+        <p class="usage-note">
+          按 DeepSeek 官方公开价估算，非最终账单；自定义接口、未知模型或缺少 usage
+          的调用不计金额，实际以平台账单为准。
+          <a
+            href="https://api-docs.deepseek.com/zh-cn/quick_start/pricing/"
+            target="_blank"
+            rel="noopener noreferrer"
+          >查看官方价格</a>
+        </p>
+      </section>
+
+      <label class="field">
+        <span>DeepSeek API Key</span>
+        <input id="apiKey" type="password" autocomplete="off" placeholder="sk-..." />
+        <small>仅保存在本机 Chrome 存储中。获取地址：platform.deepseek.com/api_keys</small>
+      </label>
+
+      <label class="field">
+        <span>API 地址</span>
+        <input id="baseUrl" type="text" autocomplete="off" placeholder="https://api.deepseek.com" />
+      </label>
+
+      <label class="field">
+        <span>模型</span>
+        <select id="model">
+          <option value="deepseek-flash">deepseek-flash（速度快，推荐）</option>
+          <option value="deepseek-v4-pro">deepseek-v4-pro（推理更强，较慢）</option>
+          <option value="deepseek-chat">deepseek-chat（旧名，仅自定义兼容接口）</option>
+          <option value="deepseek-reasoner">deepseek-reasoner（旧名，仅自定义兼容接口）</option>
+        </select>
+        <small>
+          官方 API 地址会自动迁移旧模型名，并关闭新模型的思考模式以节省时间和费用。
+        </small>
+      </label>
+
+      <details class="stt-panel">
+        <summary>听力题语音识别 <span>默认本地，免配置</span></summary>
+        <div class="stt-body">
+          <p class="stt-note">
+            <strong>默认使用内置的本地 Whisper 识别，无需语音转写账号或 Key。</strong>
+            音频只在本机处理，不会上传；只有识别出的文字会发给 DeepSeek。
+          </p>
+          <p class="stt-note">
+            首次识别会加载已随扩展安装的本地模型（约 50 MB），通常几秒完成；长音频可能需要几分钟，请保持页面打开。
+          </p>
+          <p class="stt-note">
+            高级选项：以下接口留空即使用本地识别；如果填写，则改用该 OpenAI
+            兼容接口，音频会上传给该服务商。
+          </p>
+          <label class="field">
+            <span>自定义语音转写接口（可选）</span>
+            <input
+              id="sttEndpoint"
+              type="text"
+              autocomplete="off"
+              placeholder="https://api.openai.com/v1/audio/transcriptions"
+            />
+            <small>留空 = 本地识别。填完整端点，或只填到 /v1，会自动补 /audio/transcriptions。</small>
+          </label>
+          <label class="field">
+            <span>自定义接口 API Key（可选）</span>
+            <input id="sttApiKey" type="password" autocomplete="off" placeholder="sk-..." />
+            <small>仅使用自定义接口时需要；与 DeepSeek Key 分开填写，同样只保存在本机。</small>
+          </label>
+          <label class="field">
+            <span>自定义接口模型（可选）</span>
+            <input id="sttModel" type="text" autocomplete="off" placeholder="whisper-1" />
+            <small>
+              OpenAI 可用 whisper-1；Groq 可用 whisper-large-v3-turbo；
+              SiliconFlow 可用 FunAudioLLM/SenseVoiceSmall。
+            </small>
+          </label>
+        </div>
+      </details>
+
+      <label class="check-row">
+        <input id="showFloatingPanel" type="checkbox" />
+        <span>在答题页显示迷你悬浮球（默认完全隐藏）</span>
+      </label>
+
+      <div class="status" id="status">请先保存配置，然后打开智慧树答题页。</div>
+
+      <div class="actions">
+        <button class="button secondary" id="save">保存配置</button>
+        <button class="button secondary" id="test">测试连接</button>
+      </div>
+
+      <div class="divider"></div>
+
+      <div class="actions">
+        <button class="button secondary" id="answer-one">答当前题</button>
+        <button class="button primary" id="auto">自动答题</button>
+      </div>
+
+      <button class="button danger full" id="stop">停止自动答题</button>
+
+      <p class="tip">
+        使用前请刷新一次智慧树答题页。自动答题到最后一题会停止，不会自动提交作业。
+      </p>
+    </main>
+  </div>
+
+  <script src="billing.js"></script>
+  <script src="popup.js"></script>
+</body>
+</html>
