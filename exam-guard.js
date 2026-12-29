@@ -51,6 +51,53 @@
   }
 
   /*
+   * 新版题干组件会在严格模式下执行：
+   *     e.attachShadow = window.originFunction.AttachShadow;
+   *     this.shadowDom = e.attachShadow({ mode: "closed" });
+   * 如果直接把原型上的方法锁成不可写数据属性，第一行赋值会抛 TypeError，
+   * 导致 closed shadow root 没有创建，整道题的题干就消失了。
+   *
+   * 这里改为只读 getter + 允许实例创建同名属性的 setter：
+   *   - 原型上的值仍然固定为原生实现，不能改写或删除，异常脚本检测可通过；
+   *   - 页面给某个普通元素复制方法时，会像原生可写属性一样在该元素上创建
+   *     own property，赋值和后面的调用都能正常工作；
+   *   - 页面检测读取的 document.body / documentElement 仍禁止覆盖。
+   */
+  function lockExtendableMethod(target, key, value) {
+    if (!target) return;
+    var current = getOwn(target, key);
+    try {
+      if (current && !current.configurable) return;
+      define(target, key, {
+        get: function () {
+          return value;
+        },
+        set: function (newValue) {
+          if (
+            this === target ||
+            this === document.body ||
+            this === document.documentElement
+          ) {
+            return;
+          }
+          try {
+            define(this, key, {
+              value: newValue,
+              writable: true,
+              configurable: true,
+              enumerable: true
+            });
+          } catch (error) {}
+        },
+        enumerable: current ? !!current.enumerable : false,
+        configurable: false
+      });
+    } catch (error) {
+      // 个别环境若不允许改属性描述符，保持浏览器/页面原状。
+    }
+  }
+
+  /*
    * 正常环境无需创建 iframe；只有检测到接口已被更早的 document-start 脚本
    * 改写时，才读取一个 about:blank 干净窗口中的同名原生函数用于恢复。
    */
@@ -102,7 +149,7 @@
    * 找到检测器实际会读取的属性所在对象；是原生函数就直接锁定，不是的话
    * 尝试用干净环境中的同名原生函数替换后再锁定。返回最终选中的值。
    */
-  function secureNativeMember(object, key, fallbackName) {
+  function secureNativeMember(object, key, fallbackName, allowInstanceExtension) {
     var owner = findOwner(object, key);
     if (!owner) return undefined;
     var value = owner[key];
@@ -110,7 +157,13 @@
       var fallback = cleanValue(fallbackName);
       if (isNative(fallback)) value = fallback;
     }
-    if (isNative(value)) lockValue(owner, key, value, false);
+    if (isNative(value)) {
+      if (allowInstanceExtension) {
+        lockExtendableMethod(owner, key, value);
+      } else {
+        lockValue(owner, key, value, false);
+      }
+    }
     return value;
   }
 
@@ -143,7 +196,12 @@
 
   try {
     if (win.Element && win.Element.prototype) {
-      secureNativeMember(win.Element.prototype, "attachShadow", "elementAttachShadow");
+      secureNativeMember(
+        win.Element.prototype,
+        "attachShadow",
+        "elementAttachShadow",
+        true
+      );
     }
   } catch (error) {}
 

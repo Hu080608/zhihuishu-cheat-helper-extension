@@ -8,6 +8,18 @@ token 用量和估算花费。
 > 仅用于个人学习与题目核对。请遵守学校/平台规定，不要用于违规考试或作业。
 > 自动答题到最后一题会停止，不会自动提交作业。
 
+## 版本 1.4.1：修复新版页面题干消失
+
+- 修复在 1.2.2–1.4.0 中加载扩展后，智慧树新版考试/作业页的题干变为空白的问题。
+  原因是防护脚本曾把 `Element.prototype.attachShadow` 锁成不可写的数据属性；新版
+  题干组件会在严格模式下执行 `e.attachShadow = window.originFunction.AttachShadow`，
+  于是抛出 `TypeError`，closed shadow root 没有创建，整道题干因此无法显示。
+- 现在对 `attachShadow` 使用只读 getter 与允许普通元素创建同名属性的 setter：
+  原型和 `document.body` 上的值仍固定为原生实现，异常脚本检测继续通过；页面给
+  题干容器复制原生方法时也能像原生可写属性一样成功赋值。其余原生接口保护不变。
+- 更新后请在扩展管理页点击“重新加载”，然后刷新答题页；如果使用压缩包，请将
+  1.4.1 完整解压后重新加载/替换旧版本。
+
 ## 版本 1.4.0：花费统计与新模型
 
 - 扩展弹窗顶部新增“DeepSeek 用量估算”卡片：显示累计估算花费、调用次数、
@@ -163,7 +175,8 @@ DeepSeek API Key 分开填写，均只保存在本机。
   `whisper-tiny.en` 量化模型（约 54 MB）。
 - `exam-guard.js`：仅在智慧树 `onlineexamh5new` 答题页启动早期补齐
   `window.prototype`，并保护页面原生接口检测所用的 API 与 `window.OCS`，
-  减少“检测到异常脚本”误报。
+  减少“检测到异常脚本”误报；对 `attachShadow` 的锁定兼容新版题干组件给
+  元素实例复制原生方法的用法。
 - `content.js`：读取题目、点击选项、填写答案、自动翻页。
 - `popup.html` / `popup.css` / `popup.js`：扩展弹窗配置界面与花费统计卡片。
 - `THIRD_PARTY_NOTICES.md`：第三方组件与许可说明。

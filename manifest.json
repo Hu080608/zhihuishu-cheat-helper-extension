@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "智慧树 DeepSeek 答题助手",
-  "version": "1.4.0",
+  "version": "1.4.1",
   "description": "内置本地 Whisper 听力识别；适配智慧树新版与旧版答题页，调用 DeepSeek 作答并估算累计花费。不会自动提交作业。",
   "permissions": [
     "storage",
